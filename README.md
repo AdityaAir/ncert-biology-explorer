@@ -106,3 +106,43 @@ IDs, document IDs and source Page IDs were preserved.
 Some line breaks remain when the next line begins with an
 uppercase letter. I kept this rule conservative to avoid
 accidentally merging headings with paragraphs.
+## Task 04 — Build the Librarian
+
+This script searches NCERT Biology passages using TF-IDF and cosine similarity.
+
+### Requirements
+
+- Python 3.12.10
+- scikit-learn 1.10.0
+
+Install the dependency:
+
+```bash
+python3.12 -m pip install scikit-learn==1.10.0
+```
+
+### How it works
+
+The script builds a TF-IDF index from the extracted passages. Each question is transformed using the same vocabulary. Cosine similarity is used to rank passages, and the top K positive matches are returned with their original Page IDs.
+
+### How to run
+
+Keep RAGUnderPressure and ncert-biology-explorer in the same parent directory. Generate the improved passages using the Task 03 instructions first.
+
+From the RAGUnderPressure directory, run:
+
+```bash
+python3.12 ../ncert-biology-explorer/search.py --passages generated/task03-improved.jsonl --questions ../ncert-biology-explorer/questions.jsonl --output generated/task04-results.jsonl --k 3
+```
+
+Validate the results:
+
+```bash
+python3.12 scripts/validate_retrieval.py --passages generated/task03-improved.jsonl --results generated/task04-results.jsonl
+```
+
+### Observations
+
+The index contained 480 passages. Rephrasing the respiration question changed the highest-ranked page. A query containing an unknown word returned no matches.
+
+One limitation I noticed was that a passage about genetically engineered insulin ranked above a passage discussing glucose uptake. Matching keywords alone does not always identify the most useful answer.
