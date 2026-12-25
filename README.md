@@ -146,3 +146,76 @@ python3.12 scripts/validate_retrieval.py --passages generated/task03-improved.js
 The index contained 480 passages. Rephrasing the respiration question changed the highest-ranked page. A query containing an unknown word returned no matches.
 
 One limitation I noticed was that a passage about genetically engineered insulin ranked above a passage discussing glucose uptake. Matching keywords alone does not always identify the most useful answer.
+
+## Task 05 — How Good Is Your Search?
+
+I evaluated my Task 04 TF-IDF retriever on the 60-question NCERT Biology benchmark.
+
+### Setup
+
+Python 3.12.10
+
+```bash
+python3.12 -m pip install pymupdf scikit-learn==1.10.0
+```
+
+Keep these three directories under the same parent folder:
+
+- RAGUnderPressure
+- NCERT_RAG_DATA
+- ncert-biology-explorer
+
+### Prepare passages
+
+Run from RAGUnderPressure:
+
+```bash
+mkdir -p generated
+
+python3.12 scripts/extract_pages.py --dataset-root ../NCERT_RAG_DATA --output generated/task03-baseline.jsonl
+
+python3.12 ../ncert-biology-explorer/clean_passages.py --input generated/task03-baseline.jsonl --output generated/task03-improved.jsonl
+```
+
+### Retrieve passages
+
+```bash
+python3.12 ../ncert-biology-explorer/search.py --passages generated/task03-improved.jsonl --questions benchmarks/text/v1/questions.jsonl --output generated/task05-results.jsonl --k 10
+```
+
+The retriever uses only question and passage text for scoring. The relevance labels and benchmark metadata are excluded from ranking.
+
+### Validate and evaluate
+
+```bash
+python3.12 scripts/validate_retrieval.py --passages generated/task03-improved.jsonl --results generated/task05-results.jsonl
+
+python3.12 scripts/evaluate_retrieval.py --questions benchmarks/text/v1/questions.jsonl --qrels benchmarks/text/v1/qrels.jsonl --passages generated/task03-improved.jsonl --results generated/task05-results.jsonl --benchmark-version text-v1 --json-output generated/task05-report.json
+```
+
+### Automated tests
+
+Run from ncert-biology-explorer:
+
+```bash
+python3.12 -m unittest -v test_search.py
+```
+
+Seven tests cover relevant matches, unknown words, deterministic tie breaking, result limits, duplicate IDs, empty questions and invalid K.
+
+All seven tests passed locally.
+
+### Results
+
+| Metric | Score |
+| --- | ---: |
+| Page Recall@1 | 0.6383 |
+| Page Recall@3 | 0.7850 |
+| Page Recall@5 | 0.8817 |
+| Page Recall@10 | 0.9483 |
+
+The evaluator scored 50 answerable questions and excluded 10 unsupported questions. All 60 questions had retrieval results.
+
+### Limitation
+
+The retriever relies on word overlap. Different grammatical forms of a word can receive separate TF-IDF features, which can cause relevant pages to rank poorly.
