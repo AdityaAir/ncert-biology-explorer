@@ -219,3 +219,102 @@ The evaluator scored 50 answerable questions and excluded 10 unsupported questio
 ### Limitation
 
 The retriever relies on word overlap. Different grammatical forms of a word can receive separate TF-IDF features, which can cause relevant pages to rank poorly.
+
+## Task 06 — Dense Retrieval vs TF-IDF
+
+This experiment compares keyword-based retrieval with sentence
+embeddings on the NCERT Biology benchmark.
+
+Both retrievers use the same 480 page-sized passages and 60 questions.
+Only passage text and question text are used for ranking.
+
+### Setup
+
+Tested with Python 3.12.10 on macOS.
+
+    python3.12 -m venv .venv
+    source .venv/bin/activate
+    python -m pip install -r requirements-task06.txt
+
+The first dense retrieval run downloads the embedding model.
+Subsequent runs can reuse the cached model.
+
+### Dataset preparation
+
+Keep ncert-biology-explorer, RAGUnderPressure and NCERT_RAG_DATA
+as sibling directories. Follow the official RAGUnderPressure
+Starter Pack for the dataset and PDF extraction dependencies.
+
+From the RAGUnderPressure repository, generate the shared passages
+if they are not already available.
+
+    python scripts/extract_pages.py --dataset-root ../NCERT_RAG_DATA --output generated/task03-baseline.jsonl
+
+The experiment reuses the page-sized baseline from Task 03.
+
+### TF-IDF retrieval
+
+From ncert-biology-explorer, run
+
+    python search.py \
+      --passages ../RAGUnderPressure/generated/task03-baseline.jsonl \
+      --questions ../RAGUnderPressure/benchmarks/text/v1/questions.jsonl \
+      --output ../RAGUnderPressure/generated/task06-tfidf-results.jsonl \
+      --k 10
+
+### Dense retrieval
+
+    python dense_search.py \
+      --passages ../RAGUnderPressure/generated/task03-baseline.jsonl \
+      --questions ../RAGUnderPressure/benchmarks/text/v1/questions.jsonl \
+      --output ../RAGUnderPressure/generated/task06-dense-results.jsonl \
+      --k 10
+
+The dense retriever uses sentence-transformers/all-MiniLM-L6-v2
+on CPU. It produces 384-dimensional normalized embeddings with
+a maximum sequence length of 256 tokens.
+
+Passages are encoded once. The dot product of normalized vectors
+gives cosine similarity. Equal scores are ordered by passage ID.
+
+### Validation and evaluation
+
+From the RAGUnderPressure repository, run
+
+    for method in tfidf dense; do
+      python scripts/validate_retrieval.py \
+        --passages generated/task03-baseline.jsonl \
+        --results generated/task06-${method}-results.jsonl
+
+      python scripts/evaluate_retrieval.py \
+        --questions benchmarks/text/v1/questions.jsonl \
+        --qrels benchmarks/text/v1/qrels.jsonl \
+        --passages generated/task03-baseline.jsonl \
+        --results generated/task06-${method}-results.jsonl \
+        --benchmark-version text-v1 \
+        --json-output generated/task06-${method}-report.json
+    done
+
+### Results
+
+| Page Recall | TF-IDF | Dense |
+|---|---:|---:|
+| @1 | 0.6383 | 0.6033 |
+| @3 | 0.7850 | 0.8033 |
+| @5 | 0.8817 | 0.8500 |
+| @10 | 0.9483 | 0.9500 |
+
+Both runs produced 60 valid rankings. The evaluator scored
+50 answerable questions and excluded 10 unsupported questions.
+Neither run had missing results.
+
+### Automated tests
+
+From ncert-biology-explorer, run
+
+    python -m unittest test_dense_search -v
+
+The six tests cover normal retrieval, empty queries, whitespace,
+top-k limits, distinct results and descending similarity scores.
+
+All six tests passed locally.
